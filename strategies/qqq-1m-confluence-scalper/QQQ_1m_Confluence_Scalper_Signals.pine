@@ -5,17 +5,22 @@
 //  This is the *indicator you buy and short out of*, drawn as its own oscillator pane:
 //
 //      • The Confluence Score histogram (-100..+100) built from 12 weighted technical votes.
+//      • A momentum line (EMA of the score) with the gap between them shaded, so you can see
+//        agreement building or decaying while the raw score is still above its threshold.
 //      • The long / short threshold lines the score has to break.
 //      • Shaded background whenever a hard gate is blocking trading.
 //      • Entry arrows and exit crosses that mirror the strategy's engine.
-//      • The same vote-by-vote dashboard as the strategy.
+//      • The same vote-by-vote dashboard as the strategy, plus the live entry / stop / TP1 / TP2
+//        of the simulated trade, so this pane is usable on its own without the strategy loaded.
 //
 //  Add this to the SAME chart as QQQ_1m_Confluence_Scalper_Strategy.pine — the strategy draws
 //  the price-based indicators (EMAs, VWAP, Supertrend, bands) on the candles, and this draws
 //  the decision itself underneath.
 //
 //  KEEP IN SYNC: the INDICATOR, VOTE and GATE sections below are identical to the strategy file.
-//  If you tune one, tune the other, or the pane will stop matching the fills.
+//  If you tune one, tune the other, or the pane will stop matching the fills. The extras above
+//  (momentum line, level read-out) are display only — they cast no vote and gate nothing, so they
+//  can be changed freely here without desynchronising the two scripts.
 //
 //  Three differences vs the strategy, all unavoidable in an indicator:
 //    1. No order engine, so a signal is marked on the bar that produced it, while the strategy
@@ -108,6 +113,8 @@ maxTrades  = input.int(6,     "Max trades per day",        minval = 1, group = g
 grpD       = "7 · Display"
 showPanel  = input.bool(true, "Show dashboard", group = grpD)
 showLabels = input.bool(true, "Label signals with the voting indicators", group = grpD)
+showMomo   = input.bool(true, "Draw score momentum line", group = grpD, tooltip = "An EMA of the Confluence Score. While the score sits above it, agreement between the indicators is still building; when the score rolls under it, that agreement is decaying even if the score itself is still high.")
+momoLen    = input.int(5,     "Score momentum smoothing", minval = 1, maxval = 50, group = grpD)
 tblPos     = input.string("Top Right", "Dashboard position", options = ["Top Right", "Middle Right", "Bottom Right", "Top Left", "Bottom Left"], group = grpD)
 
 // ============================================================================================
@@ -306,8 +313,13 @@ if goLong or goShort
 // ============================================================================================
 scoreCol = score >= scoreThr ? color.new(#26a69a, 0) : score <= -scoreThr ? color.new(#ef5350, 0) : score > 0 ? color.new(#26a69a, 62) : score < 0 ? color.new(#ef5350, 62) : color.new(#787b86, 62)
 
+// Momentum of the score itself — display only, it casts no vote and gates nothing.
+scoreMomo = ta.ema(score, momoLen)
+
 plot(score, "Confluence Score", color = scoreCol, style = plot.style_histogram, linewidth = 3)
-plot(score, "Score line", color = color.new(#d1d4dc, 30), linewidth = 1)
+pScore = plot(score, "Score line", color = color.new(#d1d4dc, 30), linewidth = 1)
+pMomo  = plot(showMomo ? scoreMomo : na, "Score momentum", color = color.new(#f0b90b, 10), linewidth = 2)
+fill(pScore, pMomo, color = showMomo ? color.new(score > scoreMomo ? #26a69a : #ef5350, 82) : na, title = "Score vs momentum")
 plot(scoreThr,  "Long threshold",  color = color.new(#26a69a, 35), linewidth = 1)
 plot(-scoreThr, "Short threshold", color = color.new(#ef5350, 35), linewidth = 1)
 hline(0,    "Zero",  color = color.new(#787b86, 40), linestyle = hline.style_solid)
@@ -340,6 +352,7 @@ panelPos = tblPos == "Top Right" ? position.top_right : tblPos == "Middle Right"
 var table dash = table.new(panelPos, 4, 20, bgcolor = color.new(#131722, 12), border_color = color.new(#2a2e39, 0), border_width = 1, frame_color = color.new(#2a2e39, 0), frame_width = 1)
 
 cellCol(bool ok) => color.new(ok ? #26a69a : #ef5350, 75)
+lvl(float v)     => na(v) ? "—" : str.tostring(v, format.mintick)
 
 if showPanel and barstate.islast
     table.cell(dash, 0, 0, "Confluence engine", text_color = color.white, text_size = size.small, bgcolor = color.new(#2962ff, 30))
@@ -370,6 +383,18 @@ if showPanel and barstate.islast
     table.cell(dash, 1, r + 2, str.tostring(tradesToday) + "/" + str.tostring(maxTrades), text_color = color.white, text_size = size.tiny, bgcolor = cellCol(gCount))
     table.cell(dash, 2, r + 2, "State", text_color = color.new(#d1d4dc, 0), text_size = size.tiny)
     table.cell(dash, 3, r + 2, simPos > 0 ? "LONG" : simPos < 0 ? "SHORT" : "FLAT", text_color = color.white, text_size = size.tiny, bgcolor = color.new(simPos > 0 ? #26a69a : simPos < 0 ? #ef5350 : #787b86, 70))
+
+    // Live levels of the simulated trade, so the pane is usable on its own without the strategy.
+    effNow = simPos > 0 and sTp1Done and useTrail and not na(sTrail) ? math.max(sStop, sTrail) : simPos < 0 and sTp1Done and useTrail and not na(sTrail) ? math.min(sStop, sTrail) : sStop
+    table.cell(dash, 0, r + 3, "Entry", text_color = color.new(#d1d4dc, 0), text_size = size.tiny, text_halign = text.align_left)
+    table.cell(dash, 1, r + 3, lvl(sEntry), text_color = color.white, text_size = size.tiny)
+    table.cell(dash, 2, r + 3, sTp1Done ? "Stop (moved)" : "Stop", text_color = color.new(#d1d4dc, 0), text_size = size.tiny)
+    table.cell(dash, 3, r + 3, lvl(effNow), text_color = color.white, text_size = size.tiny, bgcolor = color.new(#ef5350, 75))
+
+    table.cell(dash, 0, r + 4, "TP1", text_color = color.new(#d1d4dc, 0), text_size = size.tiny, text_halign = text.align_left)
+    table.cell(dash, 1, r + 4, lvl(sTp1), text_color = color.white, text_size = size.tiny, bgcolor = color.new(sTp1Done ? #26a69a : #787b86, 75))
+    table.cell(dash, 2, r + 4, useTp2 ? "TP2" : "TP2 (off)", text_color = color.new(#d1d4dc, 0), text_size = size.tiny)
+    table.cell(dash, 3, r + 4, useTp2 ? lvl(sTp2) : "—", text_color = color.white, text_size = size.tiny, bgcolor = color.new(#26a69a, 75))
 
 // ============================================================================================
 //  ALERTS

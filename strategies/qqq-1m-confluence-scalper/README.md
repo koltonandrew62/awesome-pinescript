@@ -129,6 +129,20 @@ is blocking trading.
 In the pane (companion indicator): the Confluence Score histogram, threshold lines, gate shading,
 entry arrows and exit crosses, and the same vote-by-vote dashboard.
 
+Two additions make the pane usable on its own, without the strategy loaded:
+
+- **Score momentum line** — an EMA of the score (default 5), with the gap between the two shaded
+  green or red. The score tells you *how many* indicators agree; this tells you whether that
+  agreement is still building or already decaying. A score sitting at +60 while the momentum line
+  crosses above it is confluence forming; the same +60 rolling under the line is a move that has
+  already had its best bars, which is exactly the trade the arming window is designed to skip.
+- **Live level read-out** — the simulated trade's entry, stop, TP1 and TP2 in the dashboard. The
+  stop cell is labelled *Stop (moved)* once TP1 has been hit and breakeven/trailing has taken over,
+  so you can see at a glance whether the runner is still risking money or riding free.
+
+Both are display only. They cast no vote and gate nothing, so they cannot change a signal — which
+is also why they exist in the indicator alone and are not mirrored into the strategy.
+
 ---
 
 ## Backtesting it honestly
