@@ -97,6 +97,7 @@
 - [MACD Trend Following](https://www.tradingview.com/script/8j6YH6gD-MACD-Trend-Following/) - *A simple MACD trend following strategy.*
 - [Moving Average Crossover](https://www.tradingview.com/script/2j6YH6gD-Moving-Average-Crossover/) - *A basic moving average crossover strategy.*
 - [Portfolio Backtesting Engine](https://www.tradingview.com/script/fhTLDun5-Portfolio-Backtester-Engine/) - *Portfolio Backtesting*
+- [QQQ 1m Confluence Scalper](strategies/qqq-1m-confluence-scalper/) - *In this repo. Day-trading engine for QQQ on the 1-minute chart: 12 weighted indicator votes form a confluence score, gated by session, ADX, volume and volatility filters, with ATR bracket exits and a companion signal pane.*
 - [RSI Strategy](https://www.tradingview.com/script/3j6YH6gD-RSI-Strategy/) - *A simple strategy using the RSI indicator.*
 - [Stepped Trailing Stop Loss](https://www.tradingview.com/script/jjhUHcje-Stepped-trailing-strategy-example/) - *Educational*
 - [Stop Loss and Take Profit](https://www.tradingview.com/script/IHVPG6TS-Stop-loss-and-Take-Profit-in-example/) - *Educational*
